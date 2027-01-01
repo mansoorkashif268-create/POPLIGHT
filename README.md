@@ -14,7 +14,8 @@ Open it at https://mansoorkashif268-create.github.io/POPLIGHT/
 - Control single LEDs. This controller has no known command for it.
 - Hear other apps or headphones from a phone browser. Music modes use a microphone. On a computer,
   Chrome or Edge can share a tab's sound instead.
-- Run its own effects while the phone is locked. Patterns, scenes and "Strip listens" run on the light and carry on.
+- Run its own effects while the phone is locked. When you leave, it asks the light to run a similar pattern of its own.
+  Patterns, scenes and "Strip listens" run on the light and carry on.
 - Open offline in Bluefy, which does not support it.
 
 ## Tested on a real MELK-OA10 (F0)

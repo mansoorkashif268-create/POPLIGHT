@@ -36,7 +36,7 @@ export function effectsPage(ctx: Ctx): EffectsPage {
     const el = h('div', { class: 'tile', 'data-key': item.key },
       h('button', { type: 'button', class: 'start', onclick: () => void ctx.play(item) },
         preview(item), h('span', { class: 'name' }, item.name),
-        h('small', {}, item.where === 'light' ? 'Runs on the light' : 'Needs app open')),
+        h('small', {}, item.where === 'light' ? 'Runs on the light' : 'Best with app open')),
       fav);
     if (item.look.kind === 'custom') {
       const { id } = item.look;
@@ -125,6 +125,7 @@ export function effectsPage(ctx: Ctx): EffectsPage {
   }
 
   const el = h('div', { class: 'page' }, search, filters.el, count, extra, grid,
+    h('p', { class: 'soft' }, 'Best with app open: drawn by your phone. When you leave, the light switches to a similar pattern of its own.'),
     h('p', { class: 'soft' }, 'The samples are a rough idea. Your strip may look different.'));
   draw();
   return {

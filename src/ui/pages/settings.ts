@@ -91,7 +91,7 @@ export function settingsPage(ctx: Ctx): Page {
       h('p', { class: 'soft' }, canRemember()
         ? 'Connects by itself: this browser can remember your light.'
         : 'Connects by itself: this browser does not offer it, so you choose the light each time you open the page.'),
-      toggle('Keep the screen on', d.keepAwake, (v) => { d.keepAwake = v; store.save(); light.onChange(); }, 'Effects marked "Needs app open" stop when the phone locks.'),
+      toggle('Keep the screen on', d.keepAwake, (v) => { d.keepAwake = v; store.save(); light.onChange(); }, 'Keeps effects marked "Best with app open" at full quality.'),
       toggle('Match colours to the screen', d.matchScreen, (v) => { d.matchScreen = v; store.save(); if (light.current?.kind === 'solid') light.show(light.current); }, 'Turn this off if soft colours look too strong.')),
     h('section', {}, h('h2', {}, 'Backup'),
       h('p', {}, 'Keep a copy of your favourites and effects, for example in Notes.'),

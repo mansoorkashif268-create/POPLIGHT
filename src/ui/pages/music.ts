@@ -43,7 +43,10 @@ export function musicPage(ctx: Ctx): Page {
       const e = await MusicEngine.start(SOURCES[source as 'phone' | 'tab'], d);
       engine = e;
       e.onEnded = () => {
-        if (light.current?.kind === 'music') light.stopListening();
+        if (light.current?.kind !== 'music') return;
+        // The phone may cut the microphone in the background. The strip can carry on listening.
+        if (document.hidden) return light.show({ kind: 'mic', mode: d.micMode });
+        light.stopListening();
         toast('The sound stopped. Tap Start to listen again.');
       };
       light.playMusic(e);
@@ -97,7 +100,7 @@ export function musicPage(ctx: Ctx): Page {
     return [
       h('p', {}, source === 'tab'
         ? 'Clean sound straight from a browser tab. This one works with headphones. Choose a tab and switch on its audio.'
-        : 'Smoother and gentler than the strip\'s microphone. Keep this page open and play out loud.'),
+        : 'Smoother and gentler than the strip\'s microphone. Play out loud. If you leave the app, the strip\'s microphone takes over.'),
       source === 'phone' ? h('p', { class: 'soft' }, 'On iPhone, opening the microphone may pause or quieten music playing on the same phone. If it does, press play again, or use Strip listens.') : '',
       startStop, meterEl,
       choices('Style', MUSIC_STYLES.map((s) => ({ id: s, text: STYLE_INFO[s].name })), () => m.style, (s) => { m.style = s; store.save(); note(); }, 'chips pairs').el,

@@ -224,6 +224,53 @@ describe('light', () => {
     expect(t.sent.length).toBeGreaterThan(2);
   });
 
+  it('hands over to the light when the app goes away, and takes back after', async () => {
+    const { light, t, settle } = await setup();
+    light.show({ kind: 'effect', id: 'aurora' });
+    await settle();
+    t.sent = [];
+    light.handOver();
+    light.handOver();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(t.hex().slice(-2)).toEqual(['7E 07 03 CA 06 FF FF 00 EF', '7E 00 02 0F 00 00 00 00 EF']);
+    t.sent = [];
+    await settle();
+    expect(t.sent.length).toBe(0);
+    t.unplug(); // Dropping out while away must bring the pattern back, not the app effect.
+    t.plugged = true;
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(t.hex()).toContain('7E 07 03 CA 06 FF FF 00 EF');
+    t.sent = [];
+    light.takeBack();
+    await settle();
+    expect(t.sent.length).toBeGreaterThan(2);
+    expect(t.sent.every((x) => x[2] === 5)).toBe(true);
+  });
+
+  it('phone music hands over to the strip microphone and switches it off again', async () => {
+    const { light, t, settle } = await setup();
+    light.playMusic({ tick: (_, out) => out.colour({ r: 0, g: 0, b: 255 }) });
+    await settle();
+    t.sent = [];
+    light.handOver();
+    await settle();
+    expect(t.hex()).toContain('7E 07 07 01 FF FF FF 00 EF');
+    t.sent = [];
+    light.takeBack();
+    await settle();
+    expect(t.hex()).toEqual(['7E 07 07 00 FF FF FF 00 EF', '7E 07 05 03 00 00 FF 10 EF']);
+  });
+
+  it('leaves looks alone that the light already runs', async () => {
+    const { light, t, settle } = await setup();
+    light.show({ kind: 'pattern', id: 5 });
+    await settle();
+    t.sent = [];
+    light.handOver();
+    await settle();
+    expect(t.sent.length).toBe(0);
+  });
+
   it('sleep fade ends with the light off', async () => {
     const { light, t, settle } = await setup();
     light.show({ kind: 'sleep', at: Date.now() + 60000, minutes: 1, from: '#ff8800' });

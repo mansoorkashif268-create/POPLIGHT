@@ -61,7 +61,7 @@ const SCENE_ITEMS: Item[] = SCENES.map(([id, name, colours]) => ({
   flashes: FLASHY.test(name), look: { kind: 'scene', id },
 }));
 const APP: Item[] = APP_EFFECTS.map((e) => ({
-  key: `e:${e.id}`, name: e.name, group: e.group, where: 'app', colours: split(e.colours),
+  key: `e:${e.id}`, name: e.name, group: e.group, where: e.group === 'Useful' ? 'light' : 'app', colours: split(e.colours),
   motion: e.group === 'Useful' ? 'still' : e.group === 'Party' ? 'jump' : 'fade',
   flashes: false, look: { kind: 'effect', id: e.id },
 }));
@@ -77,7 +77,7 @@ const SOOTHING = [
 ];
 
 export const FILTERS = [
-  'Soothing', 'Favourites', 'Recent', 'My own', 'Party', 'Useful', 'Scenes', ...Object.keys(PATTERN_GROUPS), 'Classic',
+  'Soothing', 'Works when closed', 'Favourites', 'Recent', 'My own', 'Party', 'Useful', 'Scenes', ...Object.keys(PATTERN_GROUPS), 'Classic',
 ] as const;
 export type Filter = (typeof FILTERS)[number] | string;
 
@@ -100,6 +100,7 @@ export function browse(filter: Filter, search: string, saved: Saved): Item[] {
   }
   const pick = (keys: string[]) => keys.map((k) => itemFor(k, saved)).filter((i) => i !== undefined);
   if (filter === 'Soothing') return pick(SOOTHING);
+  if (filter === 'Works when closed') return pick(SOOTHING).filter((i) => i.where === 'light');
   if (filter === 'Favourites') return pick(saved.favourites);
   if (filter === 'Recent') return pick(saved.recents);
   if (filter === 'My own') return customItems(saved);

@@ -2,6 +2,7 @@ import type { StripConnection } from './ble/connection';
 import { STREAM_GAP_MS, type SendResult } from './ble/queue';
 import { rgb, toLed } from './effects/colour';
 import { createDriver, type Driver, type Output } from './effects/drivers';
+import { handoverFor } from './effects/handover';
 import * as f from './protocol/frames';
 import { VERSIONS } from './protocol/versions';
 import type { Look, Store } from './store/store';
@@ -25,6 +26,9 @@ export class Light {
   private last = { colour: '', pattern: -1, speed: -1 };
   /** Stays true until a "microphone off" has really been sent. */
   private micMayBeOn = false;
+
+  /** The app is in the background and the light is running something of its own. */
+  private away = false;
 
   constructor(private conn: StripConnection, private store: Store) {
     this.current = this.saved.look;
@@ -62,6 +66,29 @@ export class Light {
   stopListening(): void {
     if (!isListening(this.current)) return;
     this.show(this.saved.back ?? { kind: 'solid', rgb: rgb(this.saved.colour) });
+  }
+
+  /** Call when the app goes into the background, while there is still a moment to send something. */
+  handOver(): void {
+    if (this.away || !this.on || !this.driver || this.conn.state !== 'ready') return;
+    if (!handoverFor(this.current, this.saved)) return;
+    this.away = true;
+    this.sendHandover();
+  }
+  /** Call when the app is back in front. */
+  takeBack(): void {
+    if (!this.away) return;
+    this.away = false;
+    this.micOff();
+    this.last = { colour: '', pattern: -1, speed: -1 };
+  }
+  private sendHandover(): void {
+    const plan = handoverFor(this.current, this.saved);
+    if (plan?.kind === 'mic') this.sendLook({ kind: 'mic', mode: this.saved.micMode }, false);
+    else if (plan?.kind === 'pattern') {
+      void this.send(VERSIONS.pattern[this.v.pattern](plan.id), 'look');
+      void this.send(VERSIONS.speed[this.v.speed](plan.speed), 'speed');
+    } else if (plan) void this.send(f.offAfter(plan.seconds), 'offAfter');
   }
 
   /** Stops anything that needs the app, for example before leaving. */
@@ -111,6 +138,7 @@ export class Light {
     const { pattern } = this.last;
     this.last = { colour: '', pattern: -1, speed: -1 };
     if (this.driver) {
+      if (this.away) return this.sendHandover();
       this.micOff();
       if (pattern >= 0) this.output.pattern(pattern);
       if (this.current?.kind === 'playlist') this.sendSpeed(this.saved.speed);
@@ -135,7 +163,7 @@ export class Light {
       // After the phone has paused the page, carry on instead of leaping ahead.
       const dt = Math.min(1, (now - before) / 1000);
       before = now;
-      if (this.on && this.conn.state === 'ready') driver.tick(dt, this.output);
+      if (this.on && !this.away && this.conn.state === 'ready') driver.tick(dt, this.output);
     };
     this.timer = setInterval(tick, TICK_MS);
     tick();
@@ -144,6 +172,7 @@ export class Light {
     clearInterval(this.timer);
     const old = this.driver;
     this.driver = null;
+    this.away = false;
     old?.stop?.();
   }
 

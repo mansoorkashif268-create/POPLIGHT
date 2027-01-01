@@ -203,11 +203,13 @@ export function startApp(root: HTMLElement): void {
   light.onChange = changed;
   document.addEventListener('visibilitychange', () => {
     void keepAwake();
-    if (document.hidden) store.flush();
+    if (!document.hidden) light.takeBack();
+    if (document.hidden) { light.handOver(); store.flush(); }
     // Phones freeze pages in the background, so try again as soon as this one is visible.
     else if (conn.state === 'lost') void conn.reconnect();
   });
-  addEventListener('pagehide', () => store.flush());
+  addEventListener('pagehide', () => { light.handOver(); store.flush(); });
+  addEventListener('pageshow', () => light.takeBack());
 
   root.append(stripView(sim, d), h('header', {}, status, now), banner, welcome, main, dock, h('div', { id: 'toast', role: 'status' }));
   build();
