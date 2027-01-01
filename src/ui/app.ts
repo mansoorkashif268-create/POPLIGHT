@@ -8,6 +8,7 @@ import { Store } from '../store/store';
 import { ask, button, icon, iconButton, slider, type IconName } from './controls';
 import type { Ctx, Page } from './context';
 import { copyText, h, toast } from './dom';
+import { fullScreenOnTap } from './fullscreen';
 import { colourPage } from './pages/colour';
 import { effectsPage, type EffectsPage } from './pages/effects';
 import { musicPage } from './pages/music';
@@ -50,11 +51,23 @@ export function startApp(root: HTMLElement): void {
       demo = null;
       build();
       await open(t);
+      d.device = t.id;
+      store.save();
     } catch (e) {
       conn.note(`Connect: ${message(e)}`);
       const cancelled = e instanceof Error && (e.name === 'NotFoundError' || /cancel/i.test(e.message));
       toast(cancelled ? 'No light was chosen. Tap Connect to try again.'
         : 'Could not connect. Close Lotus Lamp X, check the light has power, then try again.');
+    }
+  };
+  /** Connects without showing the list, where the browser remembers the light. */
+  const connectRemembered = async () => {
+    const t = await BluetoothTransport.remembered(d.device).catch(() => null);
+    if (!t || conn.state !== 'idle') return;
+    try {
+      await open(t);
+    } catch {
+      if (conn.state === 'idle') toast('Your light was not found. Check it has power, then tap Connect.');
     }
   };
   const connectDemo = async () => {
@@ -157,7 +170,6 @@ export function startApp(root: HTMLElement): void {
       banner.replaceChildren(h('p', {}, 'Check the light has power and is near your phone.'),
         h('div', { class: 'row' }, button('Start over', ctx.disconnect, 'plain'), button('Reconnect', () => void conn.reconnect(), 'primary')));
     }
-    welcome.querySelectorAll('button').forEach((b) => { b.disabled = s === 'connecting'; });
     if (!inApp) return;
     power.setAttribute('aria-pressed', String(light.on));
     const effectOn = keyOf(light.current) !== null || light.current?.kind === 'playlist';
@@ -200,5 +212,7 @@ export function startApp(root: HTMLElement): void {
   root.append(stripView(sim, d), h('header', {}, status, now), banner, welcome, main, dock, h('div', { id: 'toast', role: 'status' }));
   build();
   render();
+  fullScreenOnTap(() => d.fullScreen && conn.state === 'ready');
+  void connectRemembered();
   if (!store.persistent) toast('This browser is not saving settings. They will be lost when you close the page.');
 }

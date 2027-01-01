@@ -4,7 +4,8 @@
  "description": "Colours, effects and music for MELK LED strips",
  "start_url": "./",
  "scope": "./",
- "display": "standalone",
+ "display": "fullscreen",
+ "display_override": ["fullscreen", "standalone"],
  "background_color": "#1b1620",
  "theme_color": "#1b1620",
  "icons": [

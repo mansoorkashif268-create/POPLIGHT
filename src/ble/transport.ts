@@ -15,6 +15,9 @@ export interface Transport {
 export const bluetoothAvailable = (): boolean =>
   typeof navigator !== 'undefined' && !!navigator.bluetooth?.requestDevice;
 
+export const canRemember = (): boolean =>
+  bluetoothAvailable() && typeof navigator.bluetooth.getDevices === 'function';
+
 const OPEN_MS = 12000;
 
 export class BluetoothTransport implements Transport {
@@ -32,6 +35,15 @@ export class BluetoothTransport implements Transport {
     );
     return new BluetoothTransport(device);
   }
+
+  /** A light the browser already let us use, so no list has to be shown. Not every browser can do this. */
+  static async remembered(id: string): Promise<BluetoothTransport | null> {
+    if (!id || !canRemember()) return null;
+    const device = (await withTimeout(navigator.bluetooth.getDevices(), 3000, 'Looking for your light')).find((d) => d.id === id);
+    return device ? new BluetoothTransport(device) : null;
+  }
+
+  get id(): string { return this.device.id; }
 
   private constructor(private device: BluetoothDevice) {
     device.addEventListener('gattserverdisconnected', () => {

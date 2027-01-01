@@ -25,6 +25,9 @@ export type MusicStyle = (typeof MUSIC_STYLES)[number];
 export interface Saved {
   versions: Chosen;
   name: string;
+  /** The browser's own id for the light used last. */
+  device: string;
+  fullScreen: boolean;
   /** Best guess at what the light shows. It cannot tell us, and the remote can change it. */
   look: Look | null;
   /** What to go back to when music mode stops. */
@@ -52,7 +55,7 @@ export interface Saved {
 
 export const defaults = (): Saved => ({
   versions: { ...DEFAULT_VERSIONS },
-  name: '', look: null, back: null, colour: '#ffb46e',
+  name: '', device: '', fullScreen: true, look: null, back: null, colour: '#ffb46e',
   brightness: 100, speed: 50, bpm: 70, sensitivity: 50, micMode: 0x82,
   colourFavourites: [], favourites: [], recents: [], custom: [],
   playlist: { every: 30, shuffle: false },

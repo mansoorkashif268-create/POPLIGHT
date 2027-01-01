@@ -3,7 +3,9 @@ import { parseHex, rawWarning, whyUnsafe } from '../../protocol/safety';
 import { VERSIONS, type VersionId, type Versioned } from '../../protocol/versions';
 import { ask, button, choices, toggle } from '../controls';
 import type { Ctx, Page } from '../context';
+import { canRemember } from '../../ble/transport';
 import { copyText, h, toast } from '../dom';
+import { canFullScreen, enterFullScreen, leaveFullScreen } from '../fullscreen';
 
 export function settingsPage(ctx: Ctx): Page {
   const { store, conn, light } = ctx;
@@ -80,6 +82,15 @@ export function settingsPage(ctx: Ctx): Page {
       choices('When it connects', [{ id: 'last', text: 'Show my last look' }, { id: 'nothing', text: 'Leave it alone' }] as const,
         () => d.onConnect, (v) => { d.onConnect = v; store.save(); }).el),
     h('section', {},
+      canFullScreen() ? toggle('Full screen', d.fullScreen, (v) => {
+        d.fullScreen = v;
+        store.save();
+        if (!v) leaveFullScreen();
+        else void enterFullScreen().then((ok) => { if (!ok) toast('This browser did not allow full screen.'); });
+      }, 'Starts on your first tap after connecting.') : h('p', { class: 'soft' }, 'Full screen: this browser does not offer it to web pages.'),
+      h('p', { class: 'soft' }, canRemember()
+        ? 'Connects by itself: this browser can remember your light.'
+        : 'Connects by itself: this browser does not offer it, so you choose the light each time you open the page.'),
       toggle('Keep the screen on', d.keepAwake, (v) => { d.keepAwake = v; store.save(); light.onChange(); }, 'Effects marked "Needs app open" stop when the phone locks.'),
       toggle('Match colours to the screen', d.matchScreen, (v) => { d.matchScreen = v; store.save(); if (light.current?.kind === 'solid') light.show(light.current); }, 'Turn this off if soft colours look too strong.')),
     h('section', {}, h('h2', {}, 'Backup'),
