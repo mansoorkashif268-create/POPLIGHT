@@ -14,7 +14,8 @@ export type Versioned = keyof typeof VERSIONS;
 export type VersionId = 'A' | 'B';
 export type Chosen = Record<Versioned, VersionId>;
 
-// Classic effects default to B, the only framing someone has confirmed on a MELK-OA10.
+// Confirmed on the owner's MELK-OA10 F0. Classic effects were not in that test; B is the form
+// lotus-lamp-rs confirmed on the same model.
 export const DEFAULT_VERSIONS: Chosen = {
-  powerOn: 'A', powerOff: 'A', brightness: 'A', speed: 'A', pattern: 'A', classic: 'B',
+  powerOn: 'A', powerOff: 'A', brightness: 'B', speed: 'B', pattern: 'A', classic: 'B',
 };

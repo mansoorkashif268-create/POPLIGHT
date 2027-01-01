@@ -67,7 +67,7 @@ describe('connection', () => {
     await vi.advanceTimersByTimeAsync(2500);
     expect(conn.state).toBe('ready');
     expect(t.hex()).toContain(RED);
-    expect(t.hex()).toContain('7E 07 01 28 FF FF FF 00 EF');
+    expect(t.hex()).toContain('7E 00 01 28 00 00 00 00 EF');
   });
 
   it('gives up after four tries, then the button works', async () => {
@@ -126,10 +126,10 @@ describe('light', () => {
     light.show({ kind: 'mic', mode: 0x83 }); // Changing mode must not forget the earlier look.
     await settle();
     expect([...new Set(t.hex())]).toEqual([
-      '7E 07 07 01 FF FF FF 00 EF', '7E 07 03 83 04 FF FF 00 EF', '7E 07 06 3C FF FF FF 00 EF',
+      '7E 07 07 01 FF FF FF 00 EF', '7E 07 03 83 04 FF FF 00 EF', '7E 07 06 32 FF FF FF 00 EF',
     ]);
     t.sent = [];
-    light.stopMic();
+    light.stopListening();
     await settle();
     expect(t.hex()).toEqual(['7E 07 07 00 FF FF FF 00 EF', RED]);
   });
@@ -141,7 +141,7 @@ describe('light', () => {
     t.sent = [];
     light.show({ kind: 'pattern', id: 1 });
     await settle();
-    expect(t.hex()).toEqual(['7E 07 07 00 FF FF FF 00 EF', '7E 07 03 01 06 FF FF 00 EF']);
+    expect(t.hex()).toEqual(['7E 07 07 00 FF FF FF 00 EF', '7E 07 03 01 06 FF FF 00 EF', '7E 00 02 32 00 00 00 00 EF']);
   });
 
   it('power off leaves nothing waiting that could turn the light back on', async () => {
@@ -159,7 +159,93 @@ describe('light', () => {
     store.data.versions.pattern = 'B';
     light.show({ kind: 'pattern', id: 1 });
     await settle();
-    expect(t.hex().at(-1)).toBe('7E 07 03 01 FF FF FF 00 EF');
+    expect(t.hex()).toContain('7E 07 03 01 FF FF FF 00 EF');
+  });
+
+  it('an app effect sends 10 or fewer a second and stops completely when something else starts', async () => {
+    const { light, t, settle } = await setup();
+    light.show({ kind: 'effect', id: 'neon' });
+    await settle();
+    t.sent = [];
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(t.sent.length).toBeGreaterThan(20);
+    expect(t.sent.length).toBeLessThanOrEqual(51);
+    light.show(red);
+    await settle();
+    t.sent = [];
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(t.sent.length).toBe(0);
+  });
+
+  it('music stops its engine and goes back to the earlier look', async () => {
+    const { light, store, t, settle } = await setup();
+    light.show(red);
+    const stop = vi.fn();
+    light.playMusic({ tick: (_, out) => out.colour({ r: 0, g: 0, b: 255 }), stop });
+    await settle();
+    expect(t.hex()).toContain('7E 07 05 03 00 00 FF 10 EF');
+    expect(store.data.look).toEqual(red); // A reload must not try to resume music.
+    light.stopListening();
+    await settle();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(t.hex().at(-1)).toBe(RED);
+  });
+
+  it('switching between the two kinds of music still remembers the earlier look', async () => {
+    const { light, t, settle } = await setup();
+    light.show(red);
+    light.show({ kind: 'mic', mode: 0x80 });
+    await settle();
+    light.playMusic({ tick: () => {} });
+    await settle();
+    expect(t.hex().at(-1)).toBe('7E 07 07 00 FF FF FF 00 EF');
+    light.show({ kind: 'mic', mode: 0x81 });
+    light.stopListening();
+    await settle();
+    expect(t.hex().at(-1)).toBe(RED);
+  });
+
+  it('a running effect pauses while off and carries on after a reconnect', async () => {
+    const { light, t, settle } = await setup();
+    light.show({ kind: 'effect', id: 'aurora' });
+    await settle();
+    light.setPower(false);
+    await settle();
+    t.sent = [];
+    await settle();
+    expect(t.sent.length).toBe(0);
+    light.setPower(true);
+    await settle();
+    t.unplug();
+    t.plugged = true;
+    await vi.advanceTimersByTimeAsync(2500);
+    t.sent = [];
+    await settle();
+    expect(t.sent.length).toBeGreaterThan(2);
+  });
+
+  it('sleep fade ends with the light off', async () => {
+    const { light, t, settle } = await setup();
+    light.show({ kind: 'sleep', at: Date.now() + 60000, minutes: 1, from: '#ff8800' });
+    await vi.advanceTimersByTimeAsync(61000);
+    await settle();
+    expect(light.on).toBe(false);
+    expect(t.hex().at(-1)).toBe('7E 07 04 00 01 00 02 01 EF');
+  });
+
+  it('the playlist moves on and restores its pattern after a reconnect', async () => {
+    const { light, store, t } = await setup();
+    store.data.favourites = ['p:5', 'e:aurora', 'p:9'];
+    store.data.playlist.every = 10;
+    light.show({ kind: 'playlist' });
+    await vi.advanceTimersByTimeAsync(11000);
+    const patterns = () => t.sent.filter((x) => x[2] === 3).map((x) => x[3]);
+    expect(patterns()).toEqual([5, 9]);
+    t.unplug();
+    t.plugged = true;
+    t.sent = [];
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(patterns()).toEqual([9]);
   });
 });
 
@@ -174,5 +260,16 @@ describe('store', () => {
     expect(new Store(fake('{oops')).data.brightness).toBe(100);
     const d = new Store(fake('{"brightness":900,"speed":20,"versions":{"pattern":"Z","speed":"B"},"look":{"kind":"solid"}}')).data;
     expect(d).toMatchObject({ brightness: 100, speed: 20, look: null, versions: { pattern: 'A', speed: 'B' } });
+  });
+  it('backs up and restores, and refuses other files', () => {
+    const a = new Store(noStorage), b = new Store(noStorage);
+    a.data.favourites = ['p:5'];
+    a.data.look = { kind: 'effect', id: 'aurora' };
+    a.data.timers.on.hour = 6;
+    a.data.custom = [{ id: '1', name: 'Mine', colours: ['#ff0000', '#00ff00'], style: 'fade', hold: 1, fade: 2 }];
+    expect(b.restore(a.backup())).toBe(true);
+    expect(b.data).toEqual(a.data);
+    expect(b.restore('{"brightness":5}')).toBe(false);
+    expect(b.restore('nope')).toBe(false);
   });
 });

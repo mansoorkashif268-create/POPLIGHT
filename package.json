@@ -1,7 +1,7 @@
 {
-  "name": "melk-light",
+  "name": "poplight",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,5 +14,8 @@
     "typescript": "^5.9.3",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/gabarito": "^6.0.1"
   }
 }

@@ -57,6 +57,12 @@ export class CommandQueue {
     old.forEach((i) => i.done('dropped'));
   }
 
+  /** Forgets a waiting command. */
+  cancel(key: string): void {
+    const at = this.items.findIndex((i) => i.opts.key === key);
+    if (at >= 0) this.items.splice(at, 1)[0].done('dropped');
+  }
+
   send(frame: Frame, opts: SendOptions = {}): Promise<SendResult> {
     const problem = whyUnsafe(frame);
     if (problem) return Promise.reject(new Error(problem));
